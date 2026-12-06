@@ -36,13 +36,14 @@ def _village_row_to_dict(
     earl_date = r.get("harvest_earliest") if hasattr(r, "get") else r["harvest_earliest"]
     lat_date = r.get("harvest_latest") if hasattr(r, "get") else r["harvest_latest"]
 
-    dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
-        exp_date, earl_date, lat_date, ref_date
-    )
-    final_status = dyn_status if as_of is not None else (r["harvest_status"] or dyn_status)
-
     ndvi_val = r["ndvi_mean"] if "ndvi_mean" in r and r["ndvi_mean"] is not None else None
     ndvi_dt = r["ndvi_obs_date"] if "ndvi_obs_date" in r else None
+    ndvi_float = float(ndvi_val) if ndvi_val is not None else None
+
+    dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
+        exp_date, earl_date, lat_date, ref_date, ndvi_mean=ndvi_float
+    )
+    final_status = dyn_status if as_of is not None else (r["harvest_status"] or dyn_status)
 
     return {
         "village_id": r["village_id"],
@@ -57,7 +58,7 @@ def _village_row_to_dict(
         "as_of": ref_date,
         "days_to_harvest": days_to_harvest,
         "days_left_to_sow": days_left_to_sow,
-        "ndvi_mean": float(ndvi_val) if ndvi_val is not None else None,
+        "ndvi_mean": ndvi_float,
         "ndvi_obs_date": ndvi_dt,
         "observation_window": obs_window or compute_observation_window(ref_date),
     }
@@ -207,7 +208,10 @@ def get_villages_geojson(
                ST_AsGeoJSON(ST_SimplifyPreserveTopology(v.geom, 0.0005)) AS geom_json,
                f.harvest_status, f.harvest_expected, f.harvest_earliest, f.harvest_latest,
                f.straw_expected, f.confidence_tag,
-               nd.ndvi_mean, nd.obs_date AS ndvi_obs_date
+               nd.ndvi_mean, nd.obs_date AS ndvi_obs_date,
+               COALESCE(be.burn_count, 0) AS burn_count,
+               COALESCE(be.burn_status, 'NONE') AS burn_status,
+               be.latest_burn_date
         FROM villages v
         JOIN districts d ON d.id = v.district_id
         LEFT JOIN forecasts f ON f.village_id = v.id
@@ -220,6 +224,20 @@ def get_villages_geojson(
             ORDER BY n.obs_date DESC
             LIMIT 1
         ) nd ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT
+                COUNT(*) AS burn_count,
+                MAX(b.detected_on) AS latest_burn_date,
+                CASE
+                    WHEN BOOL_OR(b.confidence_tag = 'HIGH') THEN 'HIGH'
+                    WHEN BOOL_OR(b.confidence_tag = 'MEDIUM') THEN 'MEDIUM'
+                    WHEN COUNT(*) > 0 THEN 'LOW'
+                    ELSE 'NONE'
+                END AS burn_status
+            FROM burn_events b
+            WHERE b.village_id = v.id
+              AND (CAST(:burn_cutoff AS date) IS NULL OR b.detected_on <= CAST(:burn_cutoff AS date))
+        ) be ON TRUE
         WHERE (CAST(:vid      AS text) IS NULL OR v.id = CAST(:vid AS text))
           AND (CAST(:district AS text) IS NULL OR lower(d.name) = lower(CAST(:district AS text)))
           AND (:has_bbox IS FALSE OR ST_Intersects(v.geom, ST_MakeEnvelope(:minx, :miny, :maxx, :maxy, 4326)))
@@ -234,6 +252,7 @@ def get_villages_geojson(
         "maxx": box[2] if box else 0.0,
         "maxy": box[3] if box else 0.0,
         "ndvi_cutoff": obs_window["window_end"] if as_of is not None else None,
+        "burn_cutoff": ref_date if as_of is not None else None,
     }
     with engine.connect() as conn:
         rows = conn.execute(sql, params).mappings().all()
@@ -241,8 +260,9 @@ def get_villages_geojson(
     features = []
     for r in rows:
         geom = json.loads(r["geom_json"]) if r["geom_json"] else None
+        ndvi_float = float(r["ndvi_mean"]) if r["ndvi_mean"] is not None else None
         dyn_status, days_to_harvest, days_left_to_sow = compute_dynamic_harvest_status(
-            r["harvest_expected"], r["harvest_earliest"], r["harvest_latest"], ref_date
+            r["harvest_expected"], r["harvest_earliest"], r["harvest_latest"], ref_date, ndvi_mean=ndvi_float
         )
         final_status = dyn_status if as_of is not None else (r["harvest_status"] or dyn_status)
         features.append({
@@ -259,8 +279,11 @@ def get_villages_geojson(
                 "confidence": r["confidence_tag"],
                 "days_to_harvest": days_to_harvest,
                 "days_left_to_sow": days_left_to_sow,
-                "ndvi_mean": float(r["ndvi_mean"]) if r["ndvi_mean"] is not None else None,
+                "ndvi_mean": ndvi_float,
                 "ndvi_obs_date": str(r["ndvi_obs_date"]) if r["ndvi_obs_date"] else None,
+                "burn_count": int(r["burn_count"] or 0),
+                "burn_status": r["burn_status"] or "NONE",
+                "latest_burn_date": str(r["latest_burn_date"]) if r["latest_burn_date"] else None,
             },
         })
     return {
@@ -718,6 +741,24 @@ def get_dashboard_summary(
             {"vid": vid_filter, "as_of": as_of},
         ).mappings().first()
 
+        fc_rows = conn.execute(
+            text("""
+                SELECT DISTINCT ON (village_id)
+                       harvest_expected, harvest_earliest, harvest_latest
+                FROM forecasts
+                WHERE (CAST(:vid AS text) IS NULL OR village_id = CAST(:vid AS text))
+                ORDER BY village_id, generated_at DESC, id DESC
+            """),
+            {"vid": vid_filter},
+        ).mappings().all()
+
+    harvest_counts = {"GROWING": 0, "READY_SOON": 0, "HARVESTED": 0}
+    for fr in fc_rows:
+        st, _, _ = compute_dynamic_harvest_status(
+            fr["harvest_expected"], fr["harvest_earliest"], fr["harvest_latest"], ref_date
+        )
+        harvest_counts[st] = harvest_counts.get(st, 0) + 1
+
     v_cnt = int(v_count)
     any_burn = int(burn_stats["any_burn"]) if burn_stats else 0
     high_risk = int(burn_stats["high_risk"]) if burn_stats else 0
@@ -729,6 +770,7 @@ def get_dashboard_summary(
         "tonnes_matched": round(float(tonnes_matched), 2),
         "burn_free_share": burn_free_share,
         "high_risk_count": high_risk,
+        "harvest_counts": harvest_counts,
         "role_scope": role,
         "as_of": ref_date,
         "observation_window": obs_window,

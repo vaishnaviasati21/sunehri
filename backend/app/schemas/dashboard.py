@@ -10,6 +10,7 @@ class DashboardSummary(BaseModel):
     tonnes_matched: float
     burn_free_share: float
     high_risk_count: int
+    harvest_counts: Optional[dict[str, int]] = None
     role_scope: str
     data_provenance_note: str
     as_of: Optional[date] = None

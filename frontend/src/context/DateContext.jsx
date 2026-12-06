@@ -1,7 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 
+function getLocalTodayIso() {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
 export const DEFAULT_REPLAY_DATE = '2025-10-22'
-export const LIVE_TODAY_DATE = '2026-12-05'
+export const LIVE_TODAY_DATE = getLocalTodayIso()
 export const SENTINEL_EPOCH_ISO = '2025-06-01'
 export const SENTINEL_CADENCE_DAYS = 5
 
@@ -9,7 +17,7 @@ export const QUICK_JUMP_DATES = [
   '2025-10-15',
   '2025-10-22',
   '2025-11-05',
-  '2026-12-05',
+  LIVE_TODAY_DATE,
 ]
 
 function parseIsoUtcMs(iso) {

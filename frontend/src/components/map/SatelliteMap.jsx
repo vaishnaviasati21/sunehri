@@ -53,6 +53,14 @@ export function dotColorForStatus(normStatus) {
   return '#38BDF8'
 }
 
+export function dotColorForBurn(burnStatus) {
+  const b = String(burnStatus || 'NONE').trim().toUpperCase()
+  if (b === 'HIGH') return '#EF4444'
+  if (b === 'MEDIUM') return '#FF8A1F'
+  if (b === 'LOW') return '#FACC15'
+  return '#22C55E'
+}
+
 export function classifyBurnEvent(ev) {
   if (!ev) return 'CLEAR'
   if (ev.review_status === 'false_positive') return 'CLEAR'
@@ -243,10 +251,13 @@ export function buildNormalizedSources(geojson, overlayMode = 'all') {
   for (const f of features) {
     const rawProps = f.properties || {}
     const normStatus = normalizeStatus(rawProps.harvest_status ?? rawProps.status)
-    const dotColor = dotColorForStatus(normStatus)
+    const burnStatus = String(rawProps.burn_status || 'NONE').trim().toUpperCase()
+    const dotColor =
+      overlayMode === 'burn' ? dotColorForBurn(burnStatus) : dotColorForStatus(normStatus)
     const props = {
       ...rawProps,
       _norm_status: normStatus,
+      _burn_status: burnStatus,
       __dotColor: dotColor,
     }
     const gType = f.geometry?.type
@@ -293,6 +304,7 @@ export function SatelliteMap({
   onSelectBurnEvent = null,
   heightClass = 'h-[360px]',
   legend = [],
+  initialOverlayMode = 'all',
 }) {
   const { t } = useTranslation()
   const enumLabel = useEnumLabel()
@@ -304,7 +316,7 @@ export function SatelliteMap({
   const styleReadyRef = useRef(false)
 
   const isBurnMode = mode === 'burn'
-  const [overlayMode, setOverlayMode] = useState(isBurnMode ? 'burn_all' : 'all')
+  const [overlayMode, setOverlayMode] = useState(isBurnMode ? 'burn_all' : initialOverlayMode)
   const [overlayMenuOpen, setOverlayMenuOpen] = useState(false)
   const [hoverInfo, setHoverInfo] = useState(null)
   const [pinnedInfo, setPinnedInfo] = useState(null)
@@ -723,6 +735,7 @@ export function SatelliteMap({
     : [
         { id: 'all', label: t('map.overlayAll') },
         { id: 'top5', label: t('map.overlayTop5') },
+        { id: 'burn', label: t('map.overlayBurn') },
         { id: 'none', label: t('map.overlayHide') },
       ]
   const activeOptionLabel = overlayOptions.find((o) => o.id === overlayMode)?.label || t('map.overlayLabel')
@@ -967,6 +980,17 @@ export function SatelliteMap({
                     <span className="text-[#8FA699]"> ({activePopup.ndvi_obs_date})</span>
                   )}
                 </div>
+                {(Number(activePopup.burn_count || 0) > 0 || overlayMode === 'burn') && (
+                  <div className="col-span-2">
+                    <span className="text-[#8FA699]">Burn Status: </span>
+                    <span
+                      className="font-semibold"
+                      style={{ color: dotColorForBurn(activePopup.burn_status) }}
+                    >
+                      {activePopup.burn_status || 'NONE'} ({activePopup.burn_count || 0} alerts)
+                    </span>
+                  </div>
+                )}
               </div>
             </>
           )}

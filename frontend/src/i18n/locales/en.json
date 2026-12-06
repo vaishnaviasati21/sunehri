@@ -210,6 +210,7 @@
     "overlayLabel": "Map Overlay",
     "overlayAll": "All Villages (1,078)",
     "overlayTop5": "Top 5 Priority Villages",
+    "overlayBurn": "Burn Status (Alerts)",
     "overlayHide": "Hide Dots (Satellite Only)"
   },
   "dashboard": {

@@ -33,17 +33,39 @@ def compute_observation_window(as_of: Optional[date] = None) -> dict[str, Any]:
     }
 
 
+def _align_year_if_future_season(d: Optional[date], as_of: date) -> Optional[date]:
+    if d is None:
+        return None
+    try:
+        return d.replace(year=as_of.year)
+    except ValueError:
+        return d.replace(year=as_of.year, day=28)
+
+
 def compute_dynamic_harvest_status(
     expected_date: Optional[date],
     earliest_date: Optional[date],
     latest_date: Optional[date],
     as_of: date,
+    ndvi_mean: Optional[float] = None,
 ) -> tuple[str, Optional[int], Optional[int]]:
     """
     Compute (harvest_status, days_to_harvest, days_left_to_sow) relative to `as_of`.
+    Falls back to NDVI thresholds when `expected_date` is missing, and aligns
+    future-season seed forecasts when replaying an earlier Kharif year.
     """
     if expected_date is None:
+        if ndvi_mean is not None:
+            if ndvi_mean < 0.35:
+                return "HARVESTED", None, None
+            if ndvi_mean < 0.50:
+                return "READY_SOON", None, None
         return "GROWING", None, None
+
+    if (expected_date - as_of).days > 180 and as_of.year < expected_date.year:
+        expected_date = _align_year_if_future_season(expected_date, as_of) or expected_date
+        earliest_date = _align_year_if_future_season(earliest_date, as_of)
+        latest_date = _align_year_if_future_season(latest_date, as_of)
 
     days_to_harvest = (expected_date - as_of).days
     sowing_anchor = latest_date or expected_date
