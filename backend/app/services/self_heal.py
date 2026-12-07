@@ -83,10 +83,15 @@ def needs_real_data_sync() -> bool:
             cnt = int(burn_stats["cnt"] or 0)
             d_cnt = int(burn_stats["d_cnt"] or 0)
             oct28_cnt = int(burn_stats["oct28_cnt"] or 0)
-            if cnt > 200 and d_cnt > 5 and oct28_cnt <= 200:
-                return False
+            if cnt <= 200 or d_cnt <= 5 or oct28_cnt > 200:
+                return True
 
-            return True
+            fc_count = int(conn.execute(text("SELECT COUNT(DISTINCT village_id) FROM forecasts")).scalar_one())
+            dec_count = int(conn.execute(text("SELECT COUNT(DISTINCT village_id) FROM decisions")).scalar_one())
+            if fc_count < 1078 or dec_count < 1078:
+                return True
+
+            return False
     except Exception as exc:
         logger.warning("Self-heal check skipped (DB unavailable): %s", exc)
         return False
@@ -116,43 +121,59 @@ def repair_demo_user_hashes() -> None:
 
 
 def sync_real_data() -> dict[str, Any]:
-    """Run lightweight FIRMS burn sync + Sample Village cleanup (and full ingest only if <1078 villages)."""
+    """Run lightweight FIRMS burn + forecast + decision backfill without wiping existing villages/burn_events."""
     with _SYNC_LOCK:
         _ensure_import_paths()
-        from app.workers.task_runner import _run_burn_check, run_daily_pipeline_sync
+        from app.workers.task_runner import (
+            _compute_decisions,
+            _refresh_forecasts,
+            _run_burn_check,
+            run_daily_pipeline_sync,
+        )
 
         with engine.connect() as conn:
             sat_villages = int(
                 conn.execute(text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")).scalar_one()
             )
+            fc_count = int(conn.execute(text("SELECT COUNT(DISTINCT village_id) FROM forecasts")).scalar_one())
+            dec_count = int(conn.execute(text("SELECT COUNT(DISTINCT village_id) FROM decisions")).scalar_one())
 
         ingest_counts: dict[str, Any] = {"skipped": True, "reason": "1078_villages_present"}
         if sat_villages < 1078:
             from scripts.ingest_pipeline_data import ingest
             ingest_counts = ingest(skip_assert=True)
 
+        need_burn_sync = False
         with engine.begin() as conn:
             _purge_sample_villages(conn)
             burn_stats = conn.execute(
                 text("""
-                    SELECT COUNT(DISTINCT detected_on) AS d_cnt,
+                    SELECT COUNT(*) AS cnt,
+                           COUNT(DISTINCT detected_on) AS d_cnt,
                            COUNT(*) FILTER (WHERE detected_on = DATE '2025-10-28') AS oct28_cnt
                     FROM burn_events
                     WHERE data_source = 'satellite'
                 """)
             ).mappings().first()
-            if int(burn_stats["d_cnt"] or 0) <= 5 or int(burn_stats["oct28_cnt"] or 0) > 200:
+            if int(burn_stats["cnt"] or 0) <= 200 or int(burn_stats["d_cnt"] or 0) <= 5 or int(burn_stats["oct28_cnt"] or 0) > 200:
                 conn.execute(text("DELETE FROM burn_events WHERE data_source = 'satellite'"))
+                need_burn_sync = True
 
         repair_demo_user_hashes()
 
         orig_demo = settings.DEMO_MODE
+        pipeline_res: dict[str, Any] = {}
         try:
             settings.DEMO_MODE = False
             if sat_villages < 1078:
                 pipeline_res = run_daily_pipeline_sync()
             else:
-                pipeline_res = _run_burn_check()
+                if need_burn_sync:
+                    pipeline_res["burn_check"] = _run_burn_check()
+                if fc_count < 1078:
+                    pipeline_res["forecasts"] = _refresh_forecasts()
+                if dec_count < 1078:
+                    pipeline_res["decisions"] = _compute_decisions()
         finally:
             settings.DEMO_MODE = orig_demo
 

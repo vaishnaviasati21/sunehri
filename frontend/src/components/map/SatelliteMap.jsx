@@ -100,6 +100,7 @@ export function buildBurnSources(geojson, burnEvents = [], overlayMode = 'burn_a
   }
 
   const severityByVillage = {}
+  const eventByVillage = {}
   const allBurnFeatures = []
 
   for (const ev of burnEvents || []) {
@@ -110,10 +111,11 @@ export function buildBurnSources(geojson, burnEvents = [], overlayMode = 'burn_a
       ? [Number(ev.location.coordinates[0]), Number(ev.location.coordinates[1])]
       : vInfo._centroid
 
-    // Track highest severity per village (CONFIRMED_BURN > SUSPECTED_BURN > CLEAR)
+    // Track highest severity & richest burn event per village (CONFIRMED_BURN > SUSPECTED_BURN > CLEAR)
     const prev = severityByVillage[ev.village_id]
     if (!prev || severity === 'CONFIRMED_BURN' || (severity === 'SUSPECTED_BURN' && prev === 'CLEAR')) {
       severityByVillage[ev.village_id] = severity
+      eventByVillage[ev.village_id] = ev
     }
 
     if (!coords) continue
@@ -163,6 +165,7 @@ export function buildBurnSources(geojson, burnEvents = [], overlayMode = 'burn_a
   for (const f of features) {
     const rawProps = f.properties || {}
     const vSeverity = severityByVillage[rawProps.village_id] || 'CLEAR'
+    const vEv = eventByVillage[rawProps.village_id] || null
     const vColor = burnColorForSeverity(vSeverity)
     const props = {
       ...rawProps,
@@ -171,6 +174,20 @@ export function buildBurnSources(geojson, burnEvents = [], overlayMode = 'burn_a
       __dotColor: vColor,
       _dotOpacity: vSeverity === 'CLEAR' ? 0.45 : 0.9,
       district: inferDistrict(rawProps.village_id, rawProps.district),
+      ...(vEv
+        ? {
+            event_id: vEv.event_id,
+            detected_on: vEv.detected_on || '',
+            confidence: vEv.confidence || 'MEDIUM',
+            review_status: vEv.review_status || 'pending',
+            fire_points: Number(vEv.evidence?.fire_points || 0),
+            burn_scar_detected: Boolean(vEv.evidence?.burn_scar_detected),
+            burn_area_ha: Number(vEv.evidence?.burn_area_ha || 0),
+            source: vEv.source || 'NASA FIRMS + Sentinel-2 L2A',
+            frp: vEv.evidence?.frp ?? null,
+            dnbr: vEv.evidence?.dnbr ?? null,
+          }
+        : {}),
     }
     const gType = f.geometry?.type
     if (gType === 'Polygon' || gType === 'MultiPolygon') {
@@ -594,9 +611,20 @@ export function SatelliteMap({
 
     if (!listenersBoundRef.current) {
       listenersBoundRef.current = true
+      const pickTopFeature = (e, fallbackFeature) => {
+        if (map.getLayer('sunehri-burn-markers-circle')) {
+          const topHits = map.queryRenderedFeatures(e.point, {
+            layers: ['sunehri-burn-markers-circle'],
+          })
+          if (topHits && topHits.length > 0 && topHits[0]?.properties) {
+            return topHits[0]
+          }
+        }
+        return fallbackFeature
+      }
       for (const layerId of ['sunehri-burn-markers-circle', 'sunehri-village-dots-circle', 'sunehri-polygons-fill']) {
         map.on('mousemove', layerId, (e) => {
-          const f = e.features?.[0]
+          const f = pickTopFeature(e, e.features?.[0])
           if (f?.properties) {
             map.getCanvas().style.cursor = 'pointer'
             setHoverInfo(f.properties)
@@ -607,7 +635,7 @@ export function SatelliteMap({
           setHoverInfo(null)
         })
         map.on('click', layerId, (e) => {
-          const f = e.features?.[0]
+          const f = pickTopFeature(e, e.features?.[0])
           if (f?.properties) {
             setPinnedInfo(f.properties)
             if (f.properties.event_id && onSelectBurnEventRef.current) {

@@ -56,7 +56,7 @@ export default function BurnMonitoring() {
       api.burnEvents({
         confidence: confidence || undefined,
         review_status: reviewFilter || undefined,
-        limit: 200,
+        limit: 1500,
         offset: 0,
         as_of: selectedDate,
       }),
@@ -96,6 +96,7 @@ export default function BurnMonitoring() {
   const activeEvent =
     mapEvents.find((e) => e.event_id === selectedEventId) ||
     events.find((e) => e.event_id === selectedEventId) ||
+    events[0] ||
     null
   const sum = summaryQ.data
 
