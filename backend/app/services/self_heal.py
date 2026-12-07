@@ -3,8 +3,8 @@ Self-healing database sync service.
 
 On startup (in a non-blocking background thread) or via POST /api/v1/admin/sync-real-data,
 checks whether synthetic `Sample Village%` rows exist or `burn_events` still carry
-uniform 2025-11-20 dates, and idempotently ingests the 1,078 real Sangrur & Tarn Taran
-villages, Sentinel-2 NDVI, NASA FIRMS detections, and ML predictions.
+uniform 2025-11-20 / 2025-10-28 dates, and idempotently syncs the 1,078 real Sangrur &
+Tarn Taran villages and FIRMS-dated burn_events without exceeding 512MB RAM.
 """
 from __future__ import annotations
 
@@ -32,8 +32,31 @@ def _ensure_import_paths() -> None:
             sys.path.insert(0, p)
 
 
+def _purge_sample_villages(conn) -> int:
+    sample_ids = conn.execute(
+        text("SELECT id FROM villages WHERE name LIKE 'Sample Village%' OR id IN ('PB-SNG-0142', 'PB-SNG-0187', 'PB-TTN-0031')")
+    ).scalars().all()
+    if not sample_ids:
+        return 0
+    fallback_vid = conn.execute(
+        text("SELECT id FROM villages WHERE data_source = 'satellite' AND name NOT LIKE 'Sample Village%' ORDER BY id LIMIT 1")
+    ).scalar_one_or_none()
+    if fallback_vid:
+        conn.execute(text("UPDATE users SET village_id = :fb WHERE village_id = ANY(:ids)"), {"fb": fallback_vid, "ids": list(sample_ids)})
+        conn.execute(text("UPDATE invite_codes SET village_id = :fb WHERE village_id = ANY(:ids)"), {"fb": fallback_vid, "ids": list(sample_ids)})
+    conn.execute(
+        text("DELETE FROM notifications WHERE match_id IN (SELECT match_id FROM matches WHERE village_id = ANY(:ids))"),
+        {"ids": list(sample_ids)},
+    )
+    for tbl in ("burn_events", "matches", "decisions", "forecasts", "burn_scars", "fire_detections", "weather_observations", "ndvi_observations"):
+        conn.execute(text(f"DELETE FROM {tbl} WHERE village_id = ANY(:ids)"), {"ids": list(sample_ids)})
+    conn.execute(text("DELETE FROM villages WHERE id = ANY(:ids)"), {"ids": list(sample_ids)})
+    logger.info("Purged %d synthetic Sample Village rows.", len(sample_ids))
+    return len(sample_ids)
+
+
 def needs_real_data_sync() -> bool:
-    """Return True if Sample Village rows exist, <1078 real villages exist, or burn_events lack FIRMS dates."""
+    """Return True only if Sample Village rows exist, <1078 real villages exist, or burn_events lack FIRMS dates."""
     try:
         with engine.connect() as conn:
             has_sample = conn.execute(
@@ -42,25 +65,28 @@ def needs_real_data_sync() -> bool:
             if has_sample:
                 return True
 
-            sat_villages = conn.execute(
-                text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")
-            ).scalar_one()
-            if int(sat_villages) < 1078:
+            sat_villages = int(
+                conn.execute(text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")).scalar_one()
+            )
+            if sat_villages < 1078:
                 return True
 
-            distinct_burn_dates = conn.execute(
-                text("SELECT COUNT(DISTINCT detected_on) FROM burn_events WHERE data_source = 'satellite'")
-            ).scalar_one()
-            if int(distinct_burn_dates) <= 2:
-                return True
+            # Skip heavy sync if burn_events already has > 200 rows across > 5 distinct FIRMS dates
+            burn_stats = conn.execute(
+                text("""
+                    SELECT COUNT(*) AS cnt, COUNT(DISTINCT detected_on) AS d_cnt,
+                           COUNT(*) FILTER (WHERE detected_on = DATE '2025-10-28') AS oct28_cnt
+                    FROM burn_events
+                    WHERE data_source = 'satellite'
+                """)
+            ).mappings().first()
+            cnt = int(burn_stats["cnt"] or 0)
+            d_cnt = int(burn_stats["d_cnt"] or 0)
+            oct28_cnt = int(burn_stats["oct28_cnt"] or 0)
+            if cnt > 200 and d_cnt > 5 and oct28_cnt <= 200:
+                return False
 
-            legacy_oct28 = conn.execute(
-                text("SELECT COUNT(*) FROM burn_events WHERE detected_on = DATE '2025-10-28' AND data_source = 'satellite'")
-            ).scalar_one()
-            if int(legacy_oct28) > 200:
-                return True
-
-        return False
+            return True
     except Exception as exc:
         logger.warning("Self-heal check skipped (DB unavailable): %s", exc)
         return False
@@ -90,27 +116,32 @@ def repair_demo_user_hashes() -> None:
 
 
 def sync_real_data() -> dict[str, Any]:
-    """Run full ingestion + cleanup + ML forecast/burn pipeline sync idempotently."""
+    """Run lightweight FIRMS burn sync + Sample Village cleanup (and full ingest only if <1078 villages)."""
     with _SYNC_LOCK:
         _ensure_import_paths()
-        from scripts.ingest_pipeline_data import ingest
-        from app.workers.task_runner import run_daily_pipeline_sync
+        from app.workers.task_runner import _run_burn_check, run_daily_pipeline_sync
 
-        ingest_counts = ingest(skip_assert=True)
+        with engine.connect() as conn:
+            sat_villages = int(
+                conn.execute(text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")).scalar_one()
+            )
 
-        # Clear stale uniform burn_events (2025-11-20 / 2025-10-28) so per-village FIRMS dates regenerate cleanly
+        ingest_counts: dict[str, Any] = {"skipped": True, "reason": "1078_villages_present"}
+        if sat_villages < 1078:
+            from scripts.ingest_pipeline_data import ingest
+            ingest_counts = ingest(skip_assert=True)
+
         with engine.begin() as conn:
-            distinct_dates = int(
-                conn.execute(
-                    text("SELECT COUNT(DISTINCT detected_on) FROM burn_events WHERE data_source = 'satellite'")
-                ).scalar_one()
-            )
-            legacy_oct28 = int(
-                conn.execute(
-                    text("SELECT COUNT(*) FROM burn_events WHERE detected_on = DATE '2025-10-28' AND data_source = 'satellite'")
-                ).scalar_one()
-            )
-            if distinct_dates <= 2 or legacy_oct28 > 200:
+            _purge_sample_villages(conn)
+            burn_stats = conn.execute(
+                text("""
+                    SELECT COUNT(DISTINCT detected_on) AS d_cnt,
+                           COUNT(*) FILTER (WHERE detected_on = DATE '2025-10-28') AS oct28_cnt
+                    FROM burn_events
+                    WHERE data_source = 'satellite'
+                """)
+            ).mappings().first()
+            if int(burn_stats["d_cnt"] or 0) <= 5 or int(burn_stats["oct28_cnt"] or 0) > 200:
                 conn.execute(text("DELETE FROM burn_events WHERE data_source = 'satellite'"))
 
         repair_demo_user_hashes()
@@ -118,7 +149,10 @@ def sync_real_data() -> dict[str, Any]:
         orig_demo = settings.DEMO_MODE
         try:
             settings.DEMO_MODE = False
-            pipeline_res = run_daily_pipeline_sync()
+            if sat_villages < 1078:
+                pipeline_res = run_daily_pipeline_sync()
+            else:
+                pipeline_res = _run_burn_check()
         finally:
             settings.DEMO_MODE = orig_demo
 
@@ -147,7 +181,7 @@ def start_background_self_heal() -> None:
         try:
             repair_demo_user_hashes()
             if needs_real_data_sync():
-                logger.info("Detected placeholder/stale rows; starting background real-data sync...")
+                logger.info("Detected placeholder/stale rows; starting lightweight background real-data sync...")
                 sync_real_data()
             else:
                 logger.info("Self-heal check passed: 1,078 real villages & FIRMS burn dates already synced.")
