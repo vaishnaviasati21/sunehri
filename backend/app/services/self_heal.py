@@ -1,0 +1,117 @@
+"""
+Self-healing database sync service.
+
+On startup (in a non-blocking background thread) or via POST /api/v1/admin/sync-real-data,
+checks whether synthetic `Sample Village%` rows exist or `burn_events` still carry
+uniform 2025-11-20 dates, and idempotently ingests the 1,078 real Sangrur & Tarn Taran
+villages, Sentinel-2 NDVI, NASA FIRMS detections, and ML predictions.
+"""
+from __future__ import annotations
+
+import logging
+import sys
+import threading
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import text
+
+from app.core.config import settings
+from app.core.db import engine
+
+logger = logging.getLogger("self_heal")
+
+_SYNC_LOCK = threading.Lock()
+_BACKEND_DIR = Path(__file__).resolve().parents[2]
+_REPO_ROOT = _BACKEND_DIR.parent
+
+
+def _ensure_import_paths() -> None:
+    for p in (str(_BACKEND_DIR), str(_REPO_ROOT), str(_REPO_ROOT / "src")):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+
+
+def needs_real_data_sync() -> bool:
+    """Return True if Sample Village rows exist, <1078 real villages exist, or burn_events lack FIRMS dates."""
+    try:
+        with engine.connect() as conn:
+            has_sample = conn.execute(
+                text("SELECT EXISTS(SELECT 1 FROM villages WHERE name LIKE 'Sample Village%')")
+            ).scalar_one()
+            if has_sample:
+                return True
+
+            sat_villages = conn.execute(
+                text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")
+            ).scalar_one()
+            if int(sat_villages) < 1078:
+                return True
+
+            distinct_burn_dates = conn.execute(
+                text("SELECT COUNT(DISTINCT detected_on) FROM burn_events WHERE data_source = 'satellite'")
+            ).scalar_one()
+            if int(distinct_burn_dates) <= 2:
+                return True
+
+        return False
+    except Exception as exc:
+        logger.warning("Self-heal check skipped (DB unavailable): %s", exc)
+        return False
+
+
+def sync_real_data() -> dict[str, Any]:
+    """Run full ingestion + cleanup + ML forecast/burn pipeline sync idempotently."""
+    with _SYNC_LOCK:
+        _ensure_import_paths()
+        from scripts.ingest_pipeline_data import ingest
+        from app.workers.task_runner import run_daily_pipeline_sync
+
+        ingest_counts = ingest(skip_assert=True)
+
+        # Clear stale uniform 2025-11-20 burn_events so FIRMS-dated burn_scars regenerate cleanly
+        with engine.begin() as conn:
+            conn.execute(
+                text("DELETE FROM burn_events WHERE detected_on = DATE '2025-11-20' AND data_source = 'satellite'")
+            )
+
+        orig_demo = settings.DEMO_MODE
+        try:
+            settings.DEMO_MODE = False
+            pipeline_res = run_daily_pipeline_sync()
+        finally:
+            settings.DEMO_MODE = orig_demo
+
+        with engine.connect() as conn:
+            v_count = int(conn.execute(text("SELECT COUNT(*) FROM villages")).scalar_one())
+            b_count = int(conn.execute(text("SELECT COUNT(*) FROM burn_events")).scalar_one())
+            last_pass = conn.execute(
+                text("SELECT MAX(obs_date) FROM ndvi_observations WHERE ndvi_mean IS NOT NULL")
+            ).scalar_one()
+
+        result = {
+            "status": "ok",
+            "villages": v_count,
+            "burn_events": b_count,
+            "last_satellite_pass": str(last_pass) if last_pass else None,
+            "ingest": ingest_counts,
+            "pipeline": pipeline_res,
+        }
+        logger.info("Real data sync complete: villages=%d burn_events=%d last_pass=%s", v_count, b_count, last_pass)
+        return result
+
+
+def start_background_self_heal() -> None:
+    """Launch non-blocking background thread on FastAPI startup."""
+    def _worker() -> None:
+        try:
+            if needs_real_data_sync():
+                logger.info("Detected placeholder/stale rows; starting background real-data sync...")
+                sync_real_data()
+            else:
+                logger.info("Self-heal check passed: 1,078 real villages & FIRMS burn dates already synced.")
+        except Exception as exc:
+            logger.exception("Background self-heal failed: %s", exc)
+
+    t = threading.Thread(target=_worker, name="sunehri-self-heal", daemon=True)
+    t.start()

@@ -11,7 +11,7 @@ import logging
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
@@ -21,8 +21,10 @@ from sqlalchemy import text
 from app.adapters.providers import BoundaryValidationError, ProviderUnavailableError
 from app.core.config import get_allowed_origins, is_production, settings, validate_security_config
 from app.core.db import engine
+from app.core.deps import require_role
 from app.core.logging_config import configure_logging
 from app.core.middleware import MaxBodySizeMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
+from app.services.self_heal import start_background_self_heal, sync_real_data
 
 # Routers
 from app.api.v1 import (
@@ -54,6 +56,7 @@ if settings.SENTRY_DSN:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_security_config()
+    start_background_self_heal()
     mode = "DEMO" if settings.DEMO_MODE else "PRODUCTION"
     logger.info("=" * 60)
     logger.info(" Sunehri API  –  mode: %s", mode)
@@ -203,6 +206,12 @@ def readiness():
     if not ready:
         return JSONResponse(status_code=503, content=payload)
     return payload
+
+
+@app.post("/api/v1/admin/sync-real-data", tags=["meta"])
+def admin_sync_real_data(_user: dict = Depends(require_role("officer"))):
+    """Idempotently purge Sample Village rows and sync real 1,078-village satellite & ML data."""
+    return sync_real_data()
 
 
 _START_TIME = time.time()
