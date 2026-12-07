@@ -44,7 +44,11 @@ def verify_password(plain: str, hashed: Optional[str]) -> bool:
     if not hashed:
         _pwd_ctx.verify(plain, _DUMMY_HASH)
         return False
-    return _pwd_ctx.verify(plain, hashed)
+    try:
+        return _pwd_ctx.verify(plain, hashed)
+    except Exception:
+        _pwd_ctx.verify(plain, _DUMMY_HASH)
+        return False
 
 
 def constant_time_dummy_verify(plain: str) -> None:

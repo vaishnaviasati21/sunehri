@@ -44,6 +44,7 @@ _MOCK_MAPPING = None
 _HARVEST_FEATURES = None
 _STRAW_FEATURES = None
 _BURN_FEATURES = None
+_FIRMS_DATE_BY_VID = None
 
 # Model artifacts
 _HARVEST_ARTIFACT = None
@@ -53,7 +54,7 @@ _BURN_ARTIFACT = None
 
 def _load_caches():
     global _VILLAGE_CACHE, _MOCK_MAPPING
-    global _HARVEST_FEATURES, _STRAW_FEATURES, _BURN_FEATURES
+    global _HARVEST_FEATURES, _STRAW_FEATURES, _BURN_FEATURES, _FIRMS_DATE_BY_VID
     global _HARVEST_ARTIFACT, _STRAW_ARTIFACT, _BURN_ARTIFACT
 
     if _VILLAGE_CACHE is not None:
@@ -115,6 +116,17 @@ def _load_caches():
         with open(bf_path, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 _BURN_FEATURES[r["village_id"]] = r
+
+    _FIRMS_DATE_BY_VID = {}
+    firms_path = os.path.join(OUTPUT_DIR, "firms_fire_observations.csv")
+    if os.path.exists(firms_path):
+        with open(firms_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                vid = r.get("village_id")
+                acq = r.get("acq_date")
+                if vid and acq:
+                    if vid not in _FIRMS_DATE_BY_VID or acq > _FIRMS_DATE_BY_VID[vid]:
+                        _FIRMS_DATE_BY_VID[vid] = acq
 
     # 4. Load trained model artifacts (force CPU device for container portability)
     def _force_cpu(artifact):
@@ -333,7 +345,8 @@ def verify_village(village_id: str) -> list[dict]:
 
     burn_area_ha = round((paddy_ha * cov) / 100.0, 1)
     vlcode = resolved_id.split("-")[-1] if "-" in resolved_id else "0000"
-    event_id = f"BE-20251028-{vlcode}"
+    detected_on = (_FIRMS_DATE_BY_VID or {}).get(resolved_id) or "2025-10-28"
+    event_id = f"BE-{detected_on.replace('-', '')}-{vlcode}"
     c_pt = v_info.get("centroid", [75.0, 31.0])
 
     return [
@@ -344,7 +357,7 @@ def verify_village(village_id: str) -> list[dict]:
                 "type": "Point",
                 "coordinates": [round(c_pt[0], 4), round(c_pt[1], 4)]
             },
-            "detected_on": "2025-10-28",
+            "detected_on": detected_on,
             "confidence": conf_tag,
             "evidence": {
                 "fire_points": firms_c,

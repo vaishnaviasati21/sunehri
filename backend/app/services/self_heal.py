@@ -69,11 +69,31 @@ def sync_real_data() -> dict[str, Any]:
 
         ingest_counts = ingest(skip_assert=True)
 
-        # Clear stale uniform 2025-11-20 burn_events so FIRMS-dated burn_scars regenerate cleanly
+        # Clear stale uniform burn_events (2025-11-20 / 2025-10-28) so per-village FIRMS dates regenerate cleanly
         with engine.begin() as conn:
-            conn.execute(
-                text("DELETE FROM burn_events WHERE detected_on = DATE '2025-11-20' AND data_source = 'satellite'")
+            distinct_dates = int(
+                conn.execute(
+                    text("SELECT COUNT(DISTINCT detected_on) FROM burn_events WHERE data_source = 'satellite'")
+                ).scalar_one()
             )
+            if distinct_dates <= 2:
+                conn.execute(text("DELETE FROM burn_events WHERE data_source = 'satellite'"))
+
+            # Ensure demo accounts have valid 60-char bcrypt hashes so login never 500s
+            from app.core.security import hash_password
+            for email, pw in (
+                ("officer@residuecompass.in", "officer123"),
+                ("farmer@residuecompass.in", "farmer123"),
+                ("buyer@residuecompass.in", "buyer123"),
+            ):
+                row = conn.execute(
+                    text("SELECT id, password_hash FROM users WHERE email = :e"), {"e": email}
+                ).mappings().first()
+                if row and (not row["password_hash"] or len(row["password_hash"]) < 60):
+                    conn.execute(
+                        text("UPDATE users SET password_hash = :h WHERE id = :id"),
+                        {"h": hash_password(pw), "id": row["id"]},
+                    )
 
         orig_demo = settings.DEMO_MODE
         try:

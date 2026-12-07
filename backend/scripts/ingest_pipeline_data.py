@@ -361,6 +361,16 @@ def ingest(output_dir: Path = DEFAULT_OUTPUT_DIR, dry_run: bool = False, skip_as
                 text("SELECT id FROM villages WHERE name LIKE 'Sample Village%' OR id IN ('PB-SNG-0142', 'PB-SNG-0187', 'PB-TTN-0031')")
             ).scalars().all()
             if sample_ids:
+                fallback_vid = conn.execute(
+                    text("SELECT id FROM villages WHERE data_source = 'satellite' AND name NOT LIKE 'Sample Village%' ORDER BY id LIMIT 1")
+                ).scalar_one_or_none()
+                if fallback_vid:
+                    conn.execute(text("UPDATE users SET village_id = :fb WHERE village_id = ANY(:ids)"), {"fb": fallback_vid, "ids": list(sample_ids)})
+                    conn.execute(text("UPDATE invite_codes SET village_id = :fb WHERE village_id = ANY(:ids)"), {"fb": fallback_vid, "ids": list(sample_ids)})
+                conn.execute(
+                    text("DELETE FROM notifications WHERE match_id IN (SELECT match_id FROM matches WHERE village_id = ANY(:ids))"),
+                    {"ids": list(sample_ids)},
+                )
                 for tbl in ("burn_events", "matches", "decisions", "forecasts", "burn_scars", "fire_detections", "weather_observations", "ndvi_observations"):
                     conn.execute(text(f"DELETE FROM {tbl} WHERE village_id = ANY(:ids)"), {"ids": list(sample_ids)})
                 conn.execute(text("DELETE FROM villages WHERE id = ANY(:ids)"), {"ids": list(sample_ids)})
