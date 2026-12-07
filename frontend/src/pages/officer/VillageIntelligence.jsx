@@ -161,8 +161,11 @@ export default function VillageIntelligence() {
       <PageGuideHelp pageKey="villages" />
 
       {/* Short prototype caveat */}
-      <div className="rounded-xl border border-[#D99A00] bg-[#FEF3C7] px-3.5 py-2 text-xs text-[#78350F] font-medium flex items-center gap-2">
+      <div className="rounded-xl border border-[#D99A00] bg-[#FEF3C7] px-3.5 py-2 text-xs text-[#78350F] font-medium flex flex-wrap items-center gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+        <span className="font-bold uppercase tracking-wide text-[10px] rounded bg-[#F59E0B]/25 px-1.5 py-0.5 text-[#92400E] shrink-0">
+          Model Caveat
+        </span>
         <span>{t('villages.shortCaveat')}</span>
       </div>
 
@@ -283,7 +286,7 @@ export default function VillageIntelligence() {
                           { label: 'Selected Date', value: selectedDate },
                           { label: 'Days Left', value: fc.days_to_harvest != null ? `${fc.days_to_harvest} d` : '—' },
                         ]}
-                        sourceTag={`Sentinel-2 pass ${satellitePassDate}`}
+                        sourceTag={`Modelled harvest window · Real Sentinel-2 NDVI pass (${satellitePassDate})`}
                       />
                     </div>
                     <div className="text-lg font-extrabold text-white mt-0.5">{formatDate(fc.harvest.expected_date)}</div>
@@ -304,7 +307,7 @@ export default function VillageIntelligence() {
                           { label: 'Area (ha)', value: activeRow?.paddy_area_ha != null ? `${formatNumber(activeRow.paddy_area_ha, 1)} ha` : '—' },
                           { label: 'Expected', value: formatTonnes(fc.straw.expected_tonnes) },
                         ]}
-                        sourceTag={`Source: ${fc.data_source || 'model'}`}
+                        sourceTag={`Derived from Sentinel-2 paddy area & DES yield (${fc.data_source || 'model'})`}
                       />
                     </div>
                     <div className="text-lg font-extrabold text-white tabular-nums mt-0.5">
@@ -370,7 +373,7 @@ export default function VillageIntelligence() {
                               { label: opt.costLabel, value: `${formatINR(row.cost)}/t` },
                               { label: 'Net', value: `${row.net >= 0 ? '+' : ''}${formatINR(row.net)}/t` },
                             ]}
-                            sourceTag="Modelled economics"
+                            sourceTag="Modelled net-margin economics (regional baling, transport & biomass rates)"
                           />
                         </div>
                       </div>
@@ -499,7 +502,7 @@ export default function VillageIntelligence() {
                     },
                     { label: 'Pass Date', value: satellitePassDate },
                   ]}
-                  sourceTag={`Sentinel-2 5-day composite (${satellitePassDate})`}
+                  sourceTag={`Real Sentinel-2 L2A 5-day NDVI composite (${satellitePassDate}) · Sangrur & Tarn Taran`}
                 />
               </div>
               <div className="h-48">

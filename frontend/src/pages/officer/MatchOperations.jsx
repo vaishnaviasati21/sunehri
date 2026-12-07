@@ -145,7 +145,7 @@ export default function MatchOperations() {
                 { label: 'Matches', value: sum ? formatNumber(sum.total_matches) : '—' },
                 { label: 'Tonnes', value: sum ? formatTonnes(sum.total_tonnes) : '—' },
               ]}
-              sourceTag="Simulated logistics"
+              sourceTag="Simulated logistics & plant-match economics (derived from village residue forecasts)"
             />
           </span>
         </div>

@@ -113,7 +113,7 @@ export default function CommandCenter() {
                   { label: 'Villages', value: summary ? formatNumber(summary.villages_monitored) : '—' },
                   { label: 'Expected', value: summary ? formatTonnes(summary.tonnes_expected) : '—' },
                 ]}
-                sourceTag="Modelled (Sentinel-2 + DES yield)"
+                sourceTag="Real 1,078 Sangrur & Tarn Taran villages · Sentinel-2 NDVI + DES crop-yield model"
               />
             </span>
           }
@@ -139,7 +139,7 @@ export default function CommandCenter() {
                 inputs={[
                   { label: 'Matched', value: summary ? formatTonnes(summary.tonnes_matched) : '—' },
                 ]}
-                sourceTag="Simulated logistics"
+                sourceTag="Simulated logistics & baling-unit economics (modelled rates)"
               />
             </span>
           }
@@ -164,7 +164,7 @@ export default function CommandCenter() {
                   { label: 'Pending', value: burnSum ? formatNumber(pendingAlerts) : '—' },
                   { label: 'Total', value: burnSum ? formatNumber(burnSum.total_events) : '—' },
                 ]}
-                sourceTag="NASA FIRMS + Sentinel-2 L2A"
+                sourceTag="Real NASA FIRMS (536 Sangrur & Tarn Taran villages) + Sentinel-2 L2A dNBR"
               />
             </span>
           }

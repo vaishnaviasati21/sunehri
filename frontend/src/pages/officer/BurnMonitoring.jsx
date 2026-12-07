@@ -146,7 +146,7 @@ export default function BurnMonitoring() {
                   { label: 'Total', value: sum ? formatNumber(sum.total_events) : '—' },
                   { label: 'Pending', value: sum ? formatNumber(sum.by_review_status?.pending || 0) : '—' },
                 ]}
-                sourceTag="NASA FIRMS + Sentinel-2 L2A"
+                sourceTag="Real NASA FIRMS detections (Sangrur & Tarn Taran) + Sentinel-2 L2A dNBR"
               />
             </span>
           }
@@ -234,7 +234,7 @@ export default function BurnMonitoring() {
                           onClick={() => setSelectedEventId(ev.event_id)}
                           className={`cursor-pointer transition-colors ${
                             isSel
-                              ? 'bg-[#163D27]/60 ring-1 ring-inset ring-[var(--accent-green)]'
+                              ? 'sunehri-row-selected bg-[#12301F] ring-1 ring-inset ring-[var(--accent-green)]'
                               : 'hover:bg-[#14241D]/60'
                           }`}
                         >
@@ -247,7 +247,7 @@ export default function BurnMonitoring() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-[var(--text-muted)] font-normal">{ev.village_id}</div>
+                            <div className="sunehri-row-muted text-[10px] text-[var(--text-muted)] font-normal">{ev.village_id}</div>
                           </td>
                           <td className="py-2 tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
                             {formatDate(ev.detected_on)}
@@ -297,7 +297,7 @@ export default function BurnMonitoring() {
         </div>
 
         {/* Right 4 Cols: Plain-language Evidence & 3 Big Officer Actions */}
-        <Card className="lg:col-span-4 justify-between" title={t('burn.reviewPanelTitle')}>
+        <Card className="lg:col-span-4" title={t('burn.reviewPanelTitle')}>
           {!activeEvent ? (
             <EmptyState title={t('burn.selectEventEmpty')} />
           ) : (

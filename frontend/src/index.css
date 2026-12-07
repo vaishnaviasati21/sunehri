@@ -408,3 +408,29 @@
 .sunehri-shell-root .sunehri-date-pill .sunehri-date-mode {
   color: #FCD34D !important;
 }
+
+/* ── Dark Map Popup & Selected Table Row High-Contrast White Text ── */
+.sunehri-shell-root .sunehri-map-popup,
+.sunehri-shell-root .sunehri-map-popup .text-white {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .sunehri-map-popup .text-\[\#8FA699\],
+.sunehri-shell-root .sunehri-map-popup .text-\[\#A9C2B3\] {
+  color: #C7D7CE !important;
+}
+
+.sunehri-shell-root table tbody tr.sunehri-row-selected,
+.sunehri-shell-root table tbody tr.sunehri-row-selected:hover {
+  background-color: #12301F !important;
+}
+
+.sunehri-shell-root table tbody tr.sunehri-row-selected td,
+.sunehri-shell-root table tbody tr.sunehri-row-selected td > div:not(.sunehri-row-muted),
+.sunehri-shell-root table tbody tr.sunehri-row-selected td > div > span:not(.rounded-full) {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root table tbody tr.sunehri-row-selected td .sunehri-row-muted {
+  color: #D1E7DD !important;
+}

@@ -124,7 +124,7 @@ export default function BuyerPortal() {
                     { label: 'Capacity', value: `${formatNumber(capPerDay, 0)} t/day` },
                     { label: 'Utilisation', value: `${utilPct}%` },
                   ]}
-                  sourceTag="Simulated plant capacity"
+                  sourceTag="Simulated bio-energy plant capacity & derived village residue supply"
                 />
               </span>
               <span className="font-bold tabular-nums text-[var(--accent-green-bright)]">{utilPct}%</span>

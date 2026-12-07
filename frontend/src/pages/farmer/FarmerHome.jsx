@@ -125,7 +125,7 @@ export default function FarmerHome() {
                       { label: 'Selected Date', value: selectedDate },
                       { label: 'Days Left', value: fc.days_to_harvest != null ? `${fc.days_to_harvest} d` : '—' },
                     ]}
-                    sourceTag={`Sentinel-2 pass ${satellitePassDate}`}
+                    sourceTag={`Modelled harvest window · Real Sentinel-2 NDVI pass (${satellitePassDate})`}
                   />
                 </div>
                 <div className="text-sm text-[var(--text-secondary)]">
@@ -149,7 +149,7 @@ export default function FarmerHome() {
                           { label: 'Expected', value: formatTonnes(fc.straw.expected_tonnes) },
                           { label: 'Range', value: `${formatNumber(fc.straw.low_tonnes, 0)}–${formatNumber(fc.straw.high_tonnes, 0)} t` },
                         ]}
-                        sourceTag={`Source: ${fc.data_source || 'model'}`}
+                        sourceTag={`Derived from Sentinel-2 paddy area & DES yield (${fc.data_source || 'model'})`}
                       />
                     </div>
                     <div className="text-xl font-extrabold tabular-nums text-white">
@@ -192,7 +192,7 @@ export default function FarmerHome() {
                         inputs={[
                           { label: 'Net', value: `${formatINR(dec.per_tonne_inr[dec.best_option]?.net)}/t` },
                         ]}
-                        sourceTag="Modelled economics"
+                        sourceTag="Modelled farmer net-margin economics (regional MSP & baling rates)"
                       />
                     </div>
                     <p className="text-sm text-[var(--text-primary)]">

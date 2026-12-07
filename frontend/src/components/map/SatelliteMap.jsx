@@ -894,8 +894,8 @@ export function SatelliteMap({
       {/* Interactive Village / Burn Alert Hover / Click Popup */}
       {activePopup && (
         <div
-          className="absolute top-3 right-3 z-20 w-68 rounded-xl border border-[#D99A00] px-3.5 py-2.5 text-xs shadow-2xl"
-          style={{ backgroundColor: 'rgba(11, 20, 17, 0.95)', color: '#E6F2EA' }}
+          className="sunehri-map-popup absolute top-3 right-3 z-20 w-68 rounded-xl border border-[#D99A00] px-3.5 py-2.5 text-xs shadow-2xl"
+          style={{ backgroundColor: 'rgba(11, 20, 17, 0.95)', color: '#FFFFFF' }}
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
