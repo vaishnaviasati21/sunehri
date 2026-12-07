@@ -752,6 +752,15 @@ def get_dashboard_summary(
             {"vid": vid_filter},
         ).mappings().all()
 
+        last_pass_row = conn.execute(
+            text("""
+                SELECT MAX(obs_date) FROM ndvi_observations
+                WHERE ndvi_mean IS NOT NULL
+                  AND obs_date <= CAST(:cutoff AS date)
+            """),
+            {"cutoff": obs_window["window_end"]},
+        ).scalar_one()
+
     harvest_counts = {"GROWING": 0, "READY_SOON": 0, "HARVESTED": 0}
     for fr in fc_rows:
         st, _, _ = compute_dynamic_harvest_status(
@@ -773,6 +782,7 @@ def get_dashboard_summary(
         "harvest_counts": harvest_counts,
         "role_scope": role,
         "as_of": ref_date,
+        "last_satellite_pass": last_pass_row or obs_window["satellite_pass_date"],
         "observation_window": obs_window,
         "data_provenance_note": (
             "Forecasts and burn events are satellite-based estimates (no Punjab ground-truth labels); "

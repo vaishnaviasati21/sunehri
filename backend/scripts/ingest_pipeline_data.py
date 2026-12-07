@@ -130,10 +130,24 @@ def _load_firms(output_dir: Path) -> list[dict]:
     return rows
 
 
-def _load_burn_scars(output_dir: Path, summary_by_vid: dict[str, dict]) -> list[dict]:
+def _load_burn_scars(
+    output_dir: Path,
+    summary_by_vid: dict[str, dict],
+    firms_rows: list[dict] | None = None,
+) -> list[dict]:
     path = output_dir / "burn_evidence.csv"
     if not path.exists():
         raise FileNotFoundError(f"Missing burn evidence CSV: {path}")
+
+    firms_date_by_vid: dict[str, date] = {}
+    for fr in firms_rows or []:
+        vid = fr.get("village_id")
+        acq = fr.get("acq_datetime")
+        if vid and acq:
+            d = acq.date()
+            if vid not in firms_date_by_vid or d > firms_date_by_vid[vid]:
+                firms_date_by_vid[vid] = d
+
     rows: list[dict] = []
     with path.open("r", encoding="utf-8") as f:
         for r in csv.DictReader(f):
@@ -141,9 +155,10 @@ def _load_burn_scars(output_dir: Path, summary_by_vid: dict[str, dict]) -> list[
             cov_pct = _opt_float(r.get("burn_coverage_pct"))
             total_ha = _opt_float(summary_by_vid.get(vid, {}).get("total_area_ha"))
             area_ha = round((cov_pct / 100.0) * total_ha, 2) if (cov_pct is not None and total_ha is not None) else None
+            detected_on = firms_date_by_vid.get(vid) or _parse_period_end(r["post_event_period"])
             rows.append({
                 "village_id": vid,
-                "detected_on": _parse_period_end(r["post_event_period"]),
+                "detected_on": detected_on,
                 "area_ha": area_ha,
                 "pre_nbr_mean": _opt_float(r.get("pre_nbr_mean")),
                 "post_nbr_mean": _opt_float(r.get("post_nbr_mean")),
@@ -179,7 +194,7 @@ def ingest(output_dir: Path = DEFAULT_OUTPUT_DIR, dry_run: bool = False, skip_as
     ndvi_rows, ndvi_non_null = _load_ndvi(output_dir)
     weather_rows = _load_weather(output_dir)
     firms_rows = _load_firms(output_dir)
-    burn_scar_rows = _load_burn_scars(output_dir, summary_by_vid)
+    burn_scar_rows = _load_burn_scars(output_dir, summary_by_vid, firms_rows=firms_rows)
 
     firms_linked = sum(1 for r in firms_rows if r["village_id"])
     firms_villages = len({r["village_id"] for r in firms_rows if r["village_id"]})
@@ -339,8 +354,18 @@ def ingest(output_dir: Path = DEFAULT_OUTPUT_DIR, dry_run: bool = False, skip_as
                 batch,
             )
 
-        # Verify DB counts inside transaction
+        # Remove synthetic Sample Village seed rows once real satellite villages are loaded
         db_villages = conn.execute(text("SELECT COUNT(*) FROM villages WHERE data_source = 'satellite'")).scalar_one()
+        if db_villages >= 1078:
+            sample_ids = conn.execute(
+                text("SELECT id FROM villages WHERE name LIKE 'Sample Village%' OR id IN ('PB-SNG-0142', 'PB-SNG-0187', 'PB-TTN-0031')")
+            ).scalars().all()
+            if sample_ids:
+                for tbl in ("burn_events", "matches", "decisions", "forecasts", "burn_scars", "fire_detections", "weather_observations", "ndvi_observations"):
+                    conn.execute(text(f"DELETE FROM {tbl} WHERE village_id = ANY(:ids)"), {"ids": list(sample_ids)})
+                conn.execute(text("DELETE FROM villages WHERE id = ANY(:ids)"), {"ids": list(sample_ids)})
+                logger.info("Removed %d synthetic Sample Village seed rows.", len(sample_ids))
+
         db_ndvi = conn.execute(text("SELECT COUNT(*) FROM ndvi_observations")).scalar_one()
         db_ndvi_nn = conn.execute(text("SELECT COUNT(*) FROM ndvi_observations WHERE ndvi_mean IS NOT NULL")).scalar_one()
         db_weather = conn.execute(text("SELECT COUNT(*) FROM weather_observations")).scalar_one()

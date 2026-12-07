@@ -14,6 +14,7 @@ class DashboardSummary(BaseModel):
     role_scope: str
     data_provenance_note: str
     as_of: Optional[date] = None
+    last_satellite_pass: Optional[date] = None
     observation_window: Optional[ObservationWindow] = None
 
 

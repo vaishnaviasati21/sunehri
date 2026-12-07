@@ -24,7 +24,7 @@ export default function CommandCenter() {
   const navigate = useNavigate()
   const [district, setDistrict] = useState('')
   const [search, setSearch] = useState('')
-  const { selectedDate, mode } = useDate()
+  const { selectedDate, mode, satellitePassDate, windowStart, windowEnd } = useDate()
 
   const summaryQ = useQuery({
     queryKey: ['dashboard-summary', selectedDate],
@@ -87,10 +87,14 @@ export default function CommandCenter() {
       {summaryQ.error && <ErrorBanner error={summaryQ.error} onRetry={summaryQ.refetch} />}
       <PageGuideHelp pageKey="commandCenter" />
 
-      {/* Pilot replay banner */}
+      {/* Satellite overpass / replay banner */}
       <div className="rounded-xl border border-[var(--border-pill)] bg-[var(--bg-subcard)] px-3.5 py-2 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
         <Info className="h-3.5 w-3.5 text-[var(--accent-blue)] shrink-0" aria-hidden="true" />
-        <span>{t('dashboard.pilotReplayBanner')}</span>
+        <span>
+          {mode === 'live'
+            ? `Live Satellite Pass: ${summary?.last_satellite_pass || satellitePassDate} (5-Day Window ${windowStart} – ${windowEnd}) · As of ${selectedDate}`
+            : `${t('dashboard.pilotReplayBanner')} · Satellite Pass: ${summary?.last_satellite_pass || satellitePassDate} (${selectedDate})`}
+        </span>
       </div>
 
       {/* Row 1: 3 KPI Cards */}
