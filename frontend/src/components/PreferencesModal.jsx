@@ -88,14 +88,14 @@ export function PreferencesModal({ open, onClose }) {
       >
         {/* Header */}
         <div
-          className="px-5 py-4 flex items-start justify-between gap-3 border-b border-[#D4CBB3]"
+          className="sunehri-dark-surface px-5 py-4 flex items-start justify-between gap-3 border-b border-[#D4CBB3]"
           style={{ backgroundColor: '#12301F', color: '#FFFFFF' }}
         >
           <div>
             <h2 id="prefs-modal-title" className="text-sm font-bold text-white">
               {t('prefs.title')}
             </h2>
-            <p className="mt-0.5 text-[11px] text-[#D1E7DD]">{t('prefs.subtitle')}</p>
+            <p className="sunehri-dark-muted mt-0.5 text-[11px] text-[#D1E7DD]">{t('prefs.subtitle')}</p>
           </div>
           <button
             type="button"

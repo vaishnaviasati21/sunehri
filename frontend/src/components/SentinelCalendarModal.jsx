@@ -115,17 +115,17 @@ export function SentinelCalendarModal({ open, onClose }) {
       >
         {/* Header */}
         <div
-          className="px-5 py-4 flex items-start justify-between gap-3 border-b border-[#D4CBB3]"
+          className="sunehri-dark-surface px-5 py-4 flex items-start justify-between gap-3 border-b border-[#D4CBB3]"
           style={{ backgroundColor: '#12301F', color: '#FFFFFF' }}
         >
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <Satellite className="h-4 w-4 shrink-0" style={{ color: '#F5C84C' }} aria-hidden="true" />
+              <Satellite className="sunehri-dark-gold h-4 w-4 shrink-0" style={{ color: '#FDE047' }} aria-hidden="true" />
               <h2 id="sentinel-calendar-title" className="text-sm font-bold tracking-tight text-white">
                 {t('calendar.title')}
               </h2>
             </div>
-            <p className="mt-0.5 text-[11px] text-[#D1E7DD]">
+            <p className="sunehri-dark-muted mt-0.5 text-[11px] text-[#D1E7DD]">
               {t('calendar.subtitle')}
             </p>
           </div>

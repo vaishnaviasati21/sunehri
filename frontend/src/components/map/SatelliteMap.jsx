@@ -978,7 +978,10 @@ export function SatelliteMap({
                   {enumLabel('status', activeStatus)}
                 </span>
                 {activePopup.days_to_harvest != null && (
-                  <span className="text-[11px] font-semibold tabular-nums text-[#FCD34D]">
+                  <span
+                    className="text-[11px] font-semibold tabular-nums text-[#FCD34D]"
+                    style={{ color: '#FDE047' }}
+                  >
                     {activePopup.days_to_harvest >= 0
                       ? `${activePopup.days_to_harvest}d to harvest`
                       : `${Math.abs(activePopup.days_to_harvest)}d post-harvest`}
@@ -989,11 +992,13 @@ export function SatelliteMap({
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums border-t border-white/10 pt-1.5">
                 <div>
                   <span className="text-[#8FA699]">Expected: </span>
-                  <span className="text-white font-semibold">{activePopup.expected_harvest_date || '—'}</span>
+                  <span className="text-white font-semibold" style={{ color: '#FFFFFF' }}>
+                    {activePopup.expected_harvest_date || '—'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[#8FA699]">Residue: </span>
-                  <span className="text-[#86EFAC] font-semibold">
+                  <span className="text-[#86EFAC] font-semibold" style={{ color: '#86EFAC' }}>
                     {activePopup.expected_straw_tonnes != null
                       ? `${Number(activePopup.expected_straw_tonnes).toFixed(1)} t`
                       : '—'}
@@ -1001,7 +1006,7 @@ export function SatelliteMap({
                 </div>
                 <div className="col-span-2">
                   <span className="text-[#8FA699]">5d NDVI: </span>
-                  <span className="text-white font-semibold">
+                  <span className="text-white font-semibold" style={{ color: '#FFFFFF' }}>
                     {activePopup.ndvi_mean != null ? Number(activePopup.ndvi_mean).toFixed(3) : '—'}
                   </span>
                   {activePopup.ndvi_obs_date && (

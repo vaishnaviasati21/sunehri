@@ -409,15 +409,58 @@
   color: #FCD34D !important;
 }
 
-/* ── Dark Map Popup & Selected Table Row High-Contrast White Text ── */
-.sunehri-shell-root .sunehri-map-popup,
-.sunehri-shell-root .sunehri-map-popup .text-white {
+/* ── Dark Map Popup, Dark Modals/Tooltips & Selected Table Row High-Contrast White Text ── */
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup,
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup div,
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup button,
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-white,
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#E6F2EA\] {
   color: #FFFFFF !important;
 }
 
-.sunehri-shell-root .sunehri-map-popup .text-\[\#8FA699\],
-.sunehri-shell-root .sunehri-map-popup .text-\[\#A9C2B3\] {
-  color: #C7D7CE !important;
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#8FA699\],
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#A9C2B3\] {
+  color: #E2EFE7 !important;
+}
+
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#FCD34D\],
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#F5B301\] {
+  color: #FDE047 !important;
+}
+
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#86EFAC\] {
+  color: #86EFAC !important;
+}
+
+.sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#FCA5A5\] {
+  color: #FCA5A5 !important;
+}
+
+.sunehri-shell-root .sunehri-map-box [class*="bg-[#0B1411]"] span,
+.sunehri-shell-root .sunehri-map-box [class*="bg-[#101C17]"] {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .sunehri-dark-surface,
+.sunehri-shell-root .sunehri-dark-surface h2,
+.sunehri-shell-root .sunehri-dark-surface h3,
+.sunehri-shell-root .sunehri-dark-surface span:not(.sunehri-dark-muted):not(.sunehri-dark-gold),
+.sunehri-shell-root .sunehri-dark-surface button,
+.sunehri-shell-root .sunehri-dark-surface .text-white {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .sunehri-dark-surface .sunehri-dark-muted {
+  color: #D1E7DD !important;
+}
+
+.sunehri-shell-root .sunehri-dark-surface .sunehri-dark-gold {
+  color: #FDE047 !important;
+}
+
+.sunehri-shell-root .recharts-default-tooltip,
+.sunehri-shell-root .recharts-default-tooltip .recharts-tooltip-label {
+  color: #FFFFFF !important;
 }
 
 .sunehri-shell-root table tbody tr.sunehri-row-selected,

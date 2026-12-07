@@ -382,7 +382,7 @@ export function SunehriShell({
                     <button
                       type="button"
                       onClick={handleLogout}
-                      className="w-full flex items-center justify-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 py-1.5 font-semibold text-red-300 hover:bg-red-500/20"
+                      className="w-full flex items-center justify-center gap-2 rounded-lg border border-[#DC2626]/30 bg-[#FEE2E2]/65 py-1.5 font-semibold text-[#991B1B] hover:bg-[#FEE2E2]"
                     >
                       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{t('nav.logout')}</span>

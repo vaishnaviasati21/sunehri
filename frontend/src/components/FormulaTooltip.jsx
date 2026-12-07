@@ -60,7 +60,7 @@ export function FormulaTooltip({ title, formula, inputs = [], sourceTag = null }
           className="absolute left-0 top-full mt-1.5 z-50 w-72 sm:w-80 rounded-xl border border-[#D4CBB3] shadow-2xl overflow-hidden text-left"
         >
           <div
-            className="px-3 py-2 flex items-center justify-between gap-2"
+            className="sunehri-dark-surface px-3 py-2 flex items-center justify-between gap-2"
             style={{ backgroundColor: '#12301F', color: '#FFFFFF' }}
           >
             <span className="sunehri-keep-white text-[11px] font-bold text-white truncate">{title}</span>
