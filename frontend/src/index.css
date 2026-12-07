@@ -83,7 +83,7 @@
   color: #3D2612 !important;
 }
 
-.sunehri-shell-root .text-white:not(.bg-\[\#1C4E2C\]):not(.bg-\[\#1E4229\]):not(.bg-\[\#1E6B43\]):not(.bg-\[\#163D27\]):not(.bg-\[\#163826\]):not(.bg-\[\#1B3B28\]):not(.bg-\[\#1F7A4A\]):not(.bg-\[\#12301F\]):not(.sunehri-keep-white) {
+.sunehri-shell-root :where(.text-white:not(.bg-\[\#1C4E2C\]):not(.bg-\[\#1E4229\]):not(.bg-\[\#1E6B43\]):not(.bg-\[\#163D27\]):not(.bg-\[\#163826\]):not(.bg-\[\#1B3B28\]):not(.bg-\[\#1F7A4A\]):not(.bg-\[\#12301F\]):not(.sunehri-keep-white)) {
   color: #2A1A0C !important;
 }
 
@@ -411,10 +411,21 @@
 
 /* ── Dark Map Popup, Dark Modals/Tooltips & Selected Table Row High-Contrast White Text ── */
 .sunehri-shell-root .sunehri-map-box .sunehri-map-popup,
+.sunehri-shell-root .sunehri-map-popup,
 .sunehri-shell-root .sunehri-map-box .sunehri-map-popup div,
 .sunehri-shell-root .sunehri-map-box .sunehri-map-popup button,
 .sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-white,
 .sunehri-shell-root .sunehri-map-box .sunehri-map-popup .text-\[\#E6F2EA\] {
+  color: #FFFFFF !important;
+}
+
+.sunehri-shell-root .maplibregl-popup-content {
+  background-color: rgba(11, 20, 17, 0.96) !important;
+  color: #FFFFFF !important;
+  border: 1px solid #D99A00 !important;
+}
+
+.sunehri-shell-root .maplibregl-popup-content *:not([style*="color"]) {
   color: #FFFFFF !important;
 }
 

@@ -899,7 +899,9 @@ export function SatelliteMap({
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <div className="font-bold text-white truncate">{activePopup.village_name || activePopup.village_id}</div>
+              <div className="sunehri-keep-white font-bold text-white truncate" style={{ color: '#FFFFFF' }}>
+                {activePopup.village_name || activePopup.village_id}
+              </div>
               <div className="text-[11px] text-[#A9C2B3]">
                 {activePopup.district} · {activePopup.village_id}
               </div>
@@ -939,11 +941,13 @@ export function SatelliteMap({
               <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums border-t border-white/10 pt-1.5">
                 <div>
                   <span className="text-[#8FA699]">Detected: </span>
-                  <span className="text-white font-semibold">{activePopup.detected_on || '—'}</span>
+                  <span className="sunehri-keep-white text-white font-semibold" style={{ color: '#FFFFFF' }}>
+                    {activePopup.detected_on || '—'}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[#8FA699]">Confidence: </span>
-                  <span className="text-white font-semibold">
+                  <span className="sunehri-keep-white text-white font-semibold" style={{ color: '#FFFFFF' }}>
                     {activePopup.confidence ? enumLabel('confidence', activePopup.confidence) : '—'}
                   </span>
                 </div>
