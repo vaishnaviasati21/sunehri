@@ -54,10 +54,39 @@ def needs_real_data_sync() -> bool:
             if int(distinct_burn_dates) <= 2:
                 return True
 
+            legacy_oct28 = conn.execute(
+                text("SELECT COUNT(*) FROM burn_events WHERE detected_on = DATE '2025-10-28' AND data_source = 'satellite'")
+            ).scalar_one()
+            if int(legacy_oct28) > 200:
+                return True
+
         return False
     except Exception as exc:
         logger.warning("Self-heal check skipped (DB unavailable): %s", exc)
         return False
+
+
+def repair_demo_user_hashes() -> None:
+    """Ensure demo accounts have valid 60-char bcrypt hashes so login never fails with 500/Invalid salt."""
+    try:
+        from app.core.security import hash_password, verify_password
+        with engine.begin() as conn:
+            for email, pw in (
+                ("officer@residuecompass.in", "officer123"),
+                ("farmer@residuecompass.in", "farmer123"),
+                ("buyer@residuecompass.in", "buyer123"),
+            ):
+                row = conn.execute(
+                    text("SELECT id, password_hash FROM users WHERE email = :e"), {"e": email}
+                ).mappings().first()
+                if row and (not row["password_hash"] or len(row["password_hash"]) < 60 or not verify_password(pw, row["password_hash"])):
+                    conn.execute(
+                        text("UPDATE users SET password_hash = :h WHERE id = :id"),
+                        {"h": hash_password(pw), "id": row["id"]},
+                    )
+                    logger.info("Repaired bcrypt hash for %s", email)
+    except Exception as exc:
+        logger.warning("Demo hash repair skipped: %s", exc)
 
 
 def sync_real_data() -> dict[str, Any]:
@@ -76,24 +105,15 @@ def sync_real_data() -> dict[str, Any]:
                     text("SELECT COUNT(DISTINCT detected_on) FROM burn_events WHERE data_source = 'satellite'")
                 ).scalar_one()
             )
-            if distinct_dates <= 2:
+            legacy_oct28 = int(
+                conn.execute(
+                    text("SELECT COUNT(*) FROM burn_events WHERE detected_on = DATE '2025-10-28' AND data_source = 'satellite'")
+                ).scalar_one()
+            )
+            if distinct_dates <= 2 or legacy_oct28 > 200:
                 conn.execute(text("DELETE FROM burn_events WHERE data_source = 'satellite'"))
 
-            # Ensure demo accounts have valid 60-char bcrypt hashes so login never 500s
-            from app.core.security import hash_password
-            for email, pw in (
-                ("officer@residuecompass.in", "officer123"),
-                ("farmer@residuecompass.in", "farmer123"),
-                ("buyer@residuecompass.in", "buyer123"),
-            ):
-                row = conn.execute(
-                    text("SELECT id, password_hash FROM users WHERE email = :e"), {"e": email}
-                ).mappings().first()
-                if row and (not row["password_hash"] or len(row["password_hash"]) < 60):
-                    conn.execute(
-                        text("UPDATE users SET password_hash = :h WHERE id = :id"),
-                        {"h": hash_password(pw), "id": row["id"]},
-                    )
+        repair_demo_user_hashes()
 
         orig_demo = settings.DEMO_MODE
         try:
@@ -125,6 +145,7 @@ def start_background_self_heal() -> None:
     """Launch non-blocking background thread on FastAPI startup."""
     def _worker() -> None:
         try:
+            repair_demo_user_hashes()
             if needs_real_data_sync():
                 logger.info("Detected placeholder/stale rows; starting background real-data sync...")
                 sync_real_data()
